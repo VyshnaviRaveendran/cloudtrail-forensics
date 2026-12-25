@@ -1,4 +1,17 @@
-import { ShieldAlert, Upload, Hash, Activity, GitBranch, FileJson, Download } from "lucide-react";
+import { useState } from "react";
+import {
+  ShieldAlert,
+  Upload,
+  Hash,
+  Activity,
+  GitBranch,
+  FileJson,
+  Download,
+  ArrowRight,
+  LogOut,
+  UserCheck,
+  FolderOpen,
+} from "lucide-react";
 
 const SAMPLE_ANOMALIES = [
   {
@@ -36,37 +49,153 @@ const SAMPLE_ANOMALIES = [
 ];
 
 export default function App() {
+  const [activeCase, setActiveCase] = useState(null);
+  const [caseId, setCaseId] = useState("INC-2026-001");
+  const [analystName, setAnalystName] = useState("Vyshnavi");
+  const [file, setFile] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const handleLaunch = async (useDemo = false) => {
+    setLoading(true);
+    try {
+      const formData = new FormData();
+      formData.append("case_id", caseId);
+      formData.append("analyst_name", analystName);
+      formData.append("demo", useDemo ? "true" : "false");
+      if (!useDemo && file) {
+        formData.append("file", file);
+      }
+
+      const res = await fetch("http://localhost:8000/api/cases/init", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      setActiveCase(data);
+    } catch (err) {
+      alert("Could not reach FastAPI backend at http://localhost:8000. Make sure uvicorn is running.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // --- 1. CASE INTAKE GATE (LANDING SCREEN) ---
+  if (!activeCase) {
+    return (
+      <div className="min-h-screen bg-[#0b0f19] text-slate-200 flex items-center justify-center p-6">
+        <div className="w-full max-w-lg rounded-2xl bg-slate-900/80 border border-slate-800 p-8 shadow-2xl">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/30">
+              <ShieldAlert className="w-7 h-7 text-cyan-400" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-white tracking-tight">CloudTrail Forensics</h1>
+              <p className="text-xs text-slate-400">Evidence Intake & Chain-of-Custody Gate</p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs text-slate-400 mb-1.5">Case ID</label>
+              <input
+                type="text"
+                value={caseId}
+                onChange={(e) => setCaseId(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-lg bg-[#070a12] border border-slate-700 text-sm text-white focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-slate-400 mb-1.5">Analyst Name</label>
+              <input
+                type="text"
+                value={analystName}
+                onChange={(e) => setAnalystName(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-lg bg-[#070a12] border border-slate-700 text-sm text-white focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-slate-400 mb-1.5">
+                AWS CloudTrail Evidence (.json)
+              </label>
+              <label className="flex items-center justify-center gap-2 w-full px-4 py-4 rounded-lg border border-dashed border-slate-700 bg-[#070a12] hover:border-cyan-500/60 cursor-pointer transition text-xs text-slate-400">
+                <Upload className="w-4 h-4 text-cyan-400" />
+                <span>{file ? file.name : "Click to select CloudTrail JSON file (optional)"}</span>
+                <input
+                  type="file"
+                  accept=".json"
+                  className="hidden"
+                  onChange={(e) => setFile(e.target.files[0] || null)}
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-col sm:flex-row gap-3">
+            <button
+              onClick={() => handleLaunch(false)}
+              disabled={loading || !file}
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white text-sm font-medium transition"
+            >
+              Initialize Case <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => handleLaunch(true)}
+              disabled={loading}
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-medium transition"
+            >
+              <FolderOpen className="w-4 h-4 text-emerald-400" />
+              Load Demo Case
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- 2. MAIN FORENSIC WORKBENCH ---
   return (
     <div className="min-h-screen bg-[#0b0f19] text-slate-200 p-6">
-      {/* Top Bar */}
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4 mb-6">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30">
             <ShieldAlert className="w-6 h-6 text-cyan-400" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-white tracking-tight">CloudTrail Forensics</h1>
-            <p className="text-xs text-slate-400">Automated Cloud Breach Reconstruction Workbench</p>
+            <h1 className="text-xl font-bold text-white tracking-tight">
+              {activeCase.case_id} — CloudTrail Forensics
+            </h1>
+            <p className="text-xs text-slate-400 flex items-center gap-1.5">
+              <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
+              Analyst: {activeCase.analyst_name} • File: {activeCase.filename}
+            </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-400">
+          <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-400">
             <Hash className="w-3.5 h-3.5 text-emerald-400" />
-            <span>SHA-256: <span className="text-emerald-400 font-mono">pending upload</span></span>
+            <span>
+              SHA-256:{" "}
+              <span className="text-emerald-400 font-mono">
+                {activeCase.sha256_hash.slice(0, 16)}...
+              </span>
+            </span>
           </div>
-          <button className="flex items-center gap-2 px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-medium transition">
-            <Upload className="w-4 h-4" />
-            Upload CloudTrail JSON
+          <button
+            onClick={() => setActiveCase(null)}
+            className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition"
+          >
+            <LogOut className="w-3.5 h-3.5" /> Close Case
           </button>
         </div>
       </header>
 
-      {/* KPI Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {[
-          { label: "Total Events", value: "129", icon: FileJson, color: "text-cyan-400" },
-          { label: "Anomalies Flagged", value: "9", icon: Activity, color: "text-rose-400" },
+          { label: "Total Events", value: activeCase.total_events || 129, icon: FileJson, color: "text-cyan-400" },
+          { label: "Anomalies Flagged", value: activeCase.anomalies_found || 9, icon: Activity, color: "text-rose-400" },
           { label: "High-Risk Principals", value: "1", icon: ShieldAlert, color: "text-amber-400" },
           { label: "MITRE Tactics", value: "4", icon: GitBranch, color: "text-emerald-400" },
         ].map((card) => (
@@ -83,9 +212,7 @@ export default function App() {
         ))}
       </section>
 
-      {/* Main Content Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Attack Graph Panel */}
         <section className="lg:col-span-2 p-5 rounded-xl bg-slate-900/70 border border-slate-800 flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-semibold text-white flex items-center gap-2">
@@ -114,12 +241,11 @@ export default function App() {
               </span>
             </div>
             <p className="text-xs text-slate-500 max-w-md">
-              We will wire this panel to your FastAPI <code className="text-cyan-400">/analyze</code> endpoint next so uploaded logs render an interactive attack graph.
+              Case saved in SQLite (<code className="text-cyan-400">cloudtrail.db</code>) with SHA-256 verification.
             </p>
           </div>
         </section>
 
-        {/* Flagged Timeline / Anomaly Table */}
         <section className="p-5 rounded-xl bg-slate-900/70 border border-slate-800 flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-semibold text-white">High-Risk Events</h2>
